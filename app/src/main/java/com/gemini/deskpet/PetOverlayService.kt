@@ -131,7 +131,7 @@ class PetOverlayService : Service(), SensorEventListener {
 
     private val hideBubbleRunnable = Runnable {
         if (::bubbleView.isInitialized) {
-            bubbleView.visibility = View.GONE
+            bubbleView.visibility = View.INVISIBLE
         }
     }
 
@@ -258,6 +258,12 @@ class PetOverlayService : Service(), SensorEventListener {
 
     private fun getScreenBounds(): ScreenBounds {
         val petPx = dpToPx(petSizeDp).toFloat()
+        val bubbleH = if (::bubbleView.isInitialized && bubbleView.height > 0) {
+            bubbleView.height.toFloat()
+        } else {
+            dpToPx(24).toFloat()
+        }
+        val totalH = petPx + bubbleH
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val metrics = windowManager.currentWindowMetrics
             val bounds = metrics.bounds
@@ -267,14 +273,14 @@ class PetOverlayService : Service(), SensorEventListener {
             val minX = insets.left.toFloat()
             val maxX = (bounds.width() - insets.right - petPx).coerceAtLeast(minX + 10f)
             val minY = insets.top.toFloat()
-            val maxY = (bounds.height() - insets.bottom - petPx).coerceAtLeast(minY + 10f)
+            val maxY = (bounds.height() - insets.bottom - totalH).coerceAtLeast(minY + 10f)
             ScreenBounds(minX, maxX, minY, maxY)
         } else {
             val dm = resources.displayMetrics
             val minX = 0f
             val maxX = (dm.widthPixels - petPx).coerceAtLeast(10f)
             val minY = dpToPx(28).toFloat()
-            val maxY = (dm.heightPixels - petPx - dpToPx(24)).coerceAtLeast(minY + 10f)
+            val maxY = (dm.heightPixels - totalH - dpToPx(24)).coerceAtLeast(minY + 10f)
             ScreenBounds(minX, maxX, minY, maxY)
         }
     }
@@ -296,13 +302,15 @@ class PetOverlayService : Service(), SensorEventListener {
 
         bubbleView = TextView(this).apply {
             textSize = 11f
+            maxLines = 1
+            text = " "
             setTextColor(Color.WHITE)
-            setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4))
+            setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#CC1E293B"))
                 cornerRadius = dpToPx(10).toFloat()
             }
-            visibility = View.GONE
+            visibility = View.INVISIBLE
         }
 
         val sizePx = dpToPx(petSizeDp)
@@ -428,18 +436,19 @@ class PetOverlayService : Service(), SensorEventListener {
         }
 
         val effectiveGravity = gravityEnabled && !catDefyingGravity
-        var moved = false
 
         if (effectiveGravity) {
             if (attachedEdge == WallEdge.TOP && gravY > 600f) {
                 attachedEdge = null
                 petView.targetWallRotation = 0f
-                wallAttachCooldownMs = now + 2200L
-                posY += dpToPx(6)
-                velY = 120f
+                wallAttachCooldownMs = now + 2500L
+                posY += dpToPx(8)
+                velY = 140f
             }
 
-            if (attachedEdge == null || attachedEdge == WallEdge.BOTTOM) {
+            // Only run gravity movement when airborne (attachedEdge == null) or resting on BOTTOM (and not actively walking)
+            val shouldRunGravityMove = attachedEdge == null || (attachedEdge == WallEdge.BOTTOM && !isWalking)
+            if (shouldRunGravityMove) {
                 velX = (velX + gravX * dt).coerceIn(-2000f, 2000f)
                 velY = (velY + gravY * dt).coerceIn(-2000f, 2000f)
                 velX *= 0.985f
@@ -451,17 +460,19 @@ class PetOverlayService : Service(), SensorEventListener {
                 if (posX <= minX) {
                     posX = minX
                     val impactVx = abs(velX)
-                    if (impactVx > 220f) hitEdge = true
-                    velX = -velX * 0.42f
-                    if (defyGravityAllowed && now > wallAttachCooldownMs && impactVx > 320f && Random.nextFloat() < 0.35f) {
+                    if (impactVx > 240f) hitEdge = true
+                    velX = -velX * 0.40f
+                    if (abs(velX) < 35f) velX = 0f
+                    if (defyGravityAllowed && now > wallAttachCooldownMs && impactVx > 380f && Random.nextFloat() < 0.35f) {
                         attachToEdge(WallEdge.LEFT, now)
                     }
                 } else if (posX >= maxX) {
                     posX = maxX
                     val impactVx = abs(velX)
-                    if (impactVx > 220f) hitEdge = true
-                    velX = -velX * 0.42f
-                    if (defyGravityAllowed && now > wallAttachCooldownMs && impactVx > 320f && Random.nextFloat() < 0.35f) {
+                    if (impactVx > 240f) hitEdge = true
+                    velX = -velX * 0.40f
+                    if (abs(velX) < 35f) velX = 0f
+                    if (defyGravityAllowed && now > wallAttachCooldownMs && impactVx > 380f && Random.nextFloat() < 0.35f) {
                         attachToEdge(WallEdge.RIGHT, now)
                     }
                 }
@@ -470,24 +481,26 @@ class PetOverlayService : Service(), SensorEventListener {
                     posY = minY
                     val impactVy = abs(velY)
                     if (impactVy > 260f) hitEdge = true
-                    velY = -velY * 0.42f
-                    if (defyGravityAllowed && now > wallAttachCooldownMs && impactVy > 320f && Random.nextFloat() < 0.45f) {
+                    velY = -velY * 0.40f
+                    if (abs(velY) < 35f) velY = 0f
+                    if (defyGravityAllowed && now > wallAttachCooldownMs && impactVy > 380f && Random.nextFloat() < 0.45f) {
                         attachToEdge(WallEdge.TOP, now)
                     }
                 } else if (posY >= maxY) {
                     posY = maxY
-                    if (abs(velY) > 280f) {
+                    if (abs(velY) > 300f) {
                         hitEdge = true
                         petView.spawnParticles(ParticleType.DUST, 5)
                     }
-                    velY = -velY * 0.38f
-                    if (abs(velY) < 45f) velY = 0f
-                    if (!isWalking) velX *= 0.86f
+                    velY = -velY * 0.36f
+                    if (abs(velY) < 55f) velY = 0f
+                    velX *= 0.85f
+                    if (abs(velX) < 25f) velX = 0f
                     if (attachedEdge == null) {
                         attachedEdge = WallEdge.BOTTOM
                         petView.targetWallRotation = 0f
                     }
-                } else if (posY < maxY - 12f) {
+                } else if (posY < maxY - 16f && attachedEdge == WallEdge.BOTTOM) {
                     attachedEdge = null
                 }
 
@@ -497,16 +510,13 @@ class PetOverlayService : Service(), SensorEventListener {
                 }
 
                 val onGround = posY >= maxY - 4f
-                petView.targetTiltDegrees = if (onGround && abs(velX) < 60f) 0f else (velX * 0.018f).coerceIn(-24f, 24f)
+                petView.targetTiltDegrees = if (onGround && abs(velX) < 60f) 0f else (velX * 0.016f).coerceIn(-22f, 22f)
 
-                val speed = sqrt(velX * velX + velY * velY)
-                if (!onGround && speed > 360f && petView.petState != PetState.HAPPY) {
+                if (!onGround && abs(velY) > 420f && petView.petState != PetState.HAPPY) {
                     petView.petState = PetState.FALLING
-                } else if (onGround && petView.petState == PetState.FALLING && abs(velY) < 80f) {
+                } else if (onGround && petView.petState == PetState.FALLING && abs(velY) < 60f) {
                     petView.petState = PetState.IDLE
                 }
-
-                moved = true
             }
         } else {
             petView.targetTiltDegrees = 0f
@@ -516,12 +526,14 @@ class PetOverlayService : Service(), SensorEventListener {
         }
 
         // Autonomous 4-edge walking AI
-        val currentEdge = attachedEdge ?: if (!effectiveGravity) detectNearestEdge(minX, maxX, minY, maxY) else null
+        val currentEdge = attachedEdge
         val canAutoWalk = edgeWalkEnabled &&
             currentEdge != null &&
             now > manualStateUntilMs &&
             petView.petState != PetState.SLEEPING &&
-            petView.petState != PetState.FALLING
+            petView.petState != PetState.FALLING &&
+            abs(velX) < 50f &&
+            abs(velY) < 50f
 
         if (canAutoWalk && currentEdge != null) {
             if (now > nextWalkSwitchMs) {
@@ -538,16 +550,17 @@ class PetOverlayService : Service(), SensorEventListener {
 
             if (isWalking) {
                 val walkSpeed = dpToPx(44).toFloat()
+                val canClimbWalls = defyGravityAllowed || !gravityEnabled
                 when (currentEdge) {
                     WallEdge.BOTTOM -> {
                         posY = maxY
                         posX += walkDir * walkSpeed * dt
                         if (posX <= minX) {
                             posX = minX
-                            if (Random.nextFloat() < 0.6f) switchWalkEdge(WallEdge.LEFT, -1f, now) else walkDir = 1f
+                            if (canClimbWalls && Random.nextFloat() < 0.55f) switchWalkEdge(WallEdge.LEFT, -1f, now) else walkDir = 1f
                         } else if (posX >= maxX) {
                             posX = maxX
-                            if (Random.nextFloat() < 0.6f) switchWalkEdge(WallEdge.RIGHT, -1f, now) else walkDir = -1f
+                            if (canClimbWalls && Random.nextFloat() < 0.55f) switchWalkEdge(WallEdge.RIGHT, -1f, now) else walkDir = -1f
                         }
                     }
                     WallEdge.LEFT -> {
@@ -555,7 +568,7 @@ class PetOverlayService : Service(), SensorEventListener {
                         posY += walkDir * walkSpeed * dt
                         if (posY <= minY) {
                             posY = minY
-                            if (Random.nextFloat() < 0.6f) switchWalkEdge(WallEdge.TOP, 1f, now) else walkDir = 1f
+                            if (canClimbWalls && Random.nextFloat() < 0.55f) switchWalkEdge(WallEdge.TOP, 1f, now) else walkDir = 1f
                         } else if (posY >= maxY) {
                             posY = maxY
                             switchWalkEdge(WallEdge.BOTTOM, 1f, now)
@@ -566,7 +579,7 @@ class PetOverlayService : Service(), SensorEventListener {
                         posY += walkDir * walkSpeed * dt
                         if (posY <= minY) {
                             posY = minY
-                            if (Random.nextFloat() < 0.6f) switchWalkEdge(WallEdge.TOP, -1f, now) else walkDir = 1f
+                            if (canClimbWalls && Random.nextFloat() < 0.55f) switchWalkEdge(WallEdge.TOP, -1f, now) else walkDir = 1f
                         } else if (posY >= maxY) {
                             posY = maxY
                             switchWalkEdge(WallEdge.BOTTOM, -1f, now)
@@ -577,31 +590,28 @@ class PetOverlayService : Service(), SensorEventListener {
                         posX += walkDir * walkSpeed * dt
                         if (posX <= minX) {
                             posX = minX
-                            if (Random.nextFloat() < 0.6f) switchWalkEdge(WallEdge.LEFT, 1f, now) else walkDir = 1f
+                            if (canClimbWalls && Random.nextFloat() < 0.55f) switchWalkEdge(WallEdge.LEFT, 1f, now) else walkDir = 1f
                         } else if (posX >= maxX) {
                             posX = maxX
-                            if (Random.nextFloat() < 0.6f) switchWalkEdge(WallEdge.RIGHT, 1f, now) else walkDir = -1f
+                            if (canClimbWalls && Random.nextFloat() < 0.55f) switchWalkEdge(WallEdge.RIGHT, 1f, now) else walkDir = -1f
                         }
                     }
                 }
 
                 updateFacingForEdge(attachedEdge ?: currentEdge, walkDir)
-                moved = true
             }
         }
 
         // Always clamp position strictly inside screen bounds
-        val clampedX = posX.coerceIn(minX, maxX)
-        val clampedY = posY.coerceIn(minY, maxY)
-        if (clampedX != posX || clampedY != posY) {
-            posX = clampedX
-            posY = clampedY
-            moved = true
-        }
+        posX = posX.coerceIn(minX, maxX)
+        posY = posY.coerceIn(minY, maxY)
 
-        if (moved) {
-            layoutParams.x = posX.toInt()
-            layoutParams.y = posY.toInt()
+        // Only update WindowManager when integer pixel coordinates actually change
+        val newX = posX.toInt()
+        val newY = posY.toInt()
+        if (newX != layoutParams.x || newY != layoutParams.y) {
+            layoutParams.x = newX
+            layoutParams.y = newY
             runCatching { windowManager.updateViewLayout(container, layoutParams) }
         }
     }
