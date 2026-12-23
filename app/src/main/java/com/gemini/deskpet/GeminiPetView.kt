@@ -15,7 +15,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 enum class ParticleType {
-    HEART, STAR, DUST
+    HEART, STAR, DUST, NOTE, FISH
 }
 
 /**
@@ -131,19 +131,23 @@ class GeminiPetView @JvmOverloads constructor(
     fun spawnParticles(type: ParticleType, count: Int = 5) {
         for (i in 0 until count) {
             val angle = when (type) {
-                ParticleType.HEART -> -Math.PI / 2.0 + Random.nextDouble(-0.9, 0.9)
+                ParticleType.HEART, ParticleType.NOTE -> -Math.PI / 2.0 + Random.nextDouble(-0.9, 0.9)
                 ParticleType.STAR -> Random.nextDouble(0.0, Math.PI * 2.0)
                 ParticleType.DUST -> -Math.PI / 2.0 + Random.nextDouble(-1.3, 1.3)
+                ParticleType.FISH -> Math.PI / 2.0 + Random.nextDouble(-0.4, 0.4)
             }
             val speed = when (type) {
-                ParticleType.HEART -> Random.nextFloat() * 4f + 3f
+                ParticleType.HEART, ParticleType.NOTE -> Random.nextFloat() * 4f + 3f
                 ParticleType.STAR -> Random.nextFloat() * 7f + 4f
                 ParticleType.DUST -> Random.nextFloat() * 4f + 2f
+                ParticleType.FISH -> Random.nextFloat() * 3f + 4f
             }
             val color = when (type) {
                 ParticleType.HEART -> colHeart
                 ParticleType.STAR -> if (i % 2 == 0) colStarGold else colStarCyan
                 ParticleType.DUST -> colDust
+                ParticleType.NOTE -> Color.parseColor("#A78BFA")
+                ParticleType.FISH -> Color.parseColor("#38BDF8")
             }
             val startX = when (type) {
                 ParticleType.DUST -> 11.5f + Random.nextFloat() * 6f - 3f
@@ -151,7 +155,8 @@ class GeminiPetView @JvmOverloads constructor(
             }
             val startY = when (type) {
                 ParticleType.DUST -> 19.5f
-                ParticleType.HEART -> 9.0f
+                ParticleType.HEART, ParticleType.NOTE -> 9.0f
+                ParticleType.FISH -> 3.0f
                 else -> 12.5f
             }
             particles.add(
@@ -481,6 +486,18 @@ class GeminiPetView @JvmOverloads constructor(
                 }
                 ParticleType.DUST -> {
                     drawPx(canvas, unit, p.x, p.y, p.size, p.size)
+                }
+                ParticleType.NOTE -> {
+                    val s = p.size * 0.55f
+                    drawPx(canvas, unit, p.x, p.y, s, s * 2.5f)
+                    drawPx(canvas, unit, p.x - s, p.y + s * 1.8f, s * 1.5f, s)
+                    drawPx(canvas, unit, p.x + s * 0.6f, p.y, s * 1.4f, s * 0.8f)
+                }
+                ParticleType.FISH -> {
+                    // Cute mini pixel fish
+                    val s = p.size * 0.7f
+                    drawPx(canvas, unit, p.x - s, p.y, s * 2.4f, s * 1.4f)
+                    drawPx(canvas, unit, p.x + s * 1.4f, p.y - s * 0.4f, s * 0.8f, s * 2.2f)
                 }
             }
         }

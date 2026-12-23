@@ -78,9 +78,37 @@ class MainActivity : AppCompatActivity() {
         switchHaptic.isChecked = prefs.getBoolean("haptic_enabled", true)
         switchJustPet.isChecked = prefs.getBoolean("just_pet", false)
 
+        val btnFeedFish = findViewById<MaterialButton>(R.id.btnFeedFish)
+        val btnRecenter = findViewById<MaterialButton>(R.id.btnRecenter)
+
         previewPetView.setOnClickListener {
             previewPetView.triggerSquish()
             previewPetView.spawnParticles(ParticleType.HEART, 4)
+            previewPetView.spawnParticles(ParticleType.NOTE, 2)
+        }
+
+        btnFeedFish.setOnClickListener {
+            previewPetView.triggerSquish()
+            previewPetView.petState = PetState.HAPPY
+            previewPetView.spawnParticles(ParticleType.FISH, 3)
+            previewPetView.spawnParticles(ParticleType.HEART, 4)
+            if (PetOverlayService.isRunning) {
+                startService(Intent(this, PetOverlayService::class.java).apply {
+                    action = PetOverlayService.ACTION_FEED_FISH
+                })
+            } else {
+                Toast.makeText(this, "先开启悬浮宠，就能在桌面上投喂啦 🐟", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnRecenter.setOnClickListener {
+            if (PetOverlayService.isRunning) {
+                startService(Intent(this, PetOverlayService::class.java).apply {
+                    action = PetOverlayService.ACTION_RECENTER
+                })
+            } else {
+                Toast.makeText(this, "悬浮宠还没开启哦", Toast.LENGTH_SHORT).show()
+            }
         }
 
         btnToggleOverlay.setOnClickListener {
