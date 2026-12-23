@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Background rounded square -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M0,0h24v24h-24z" />
+    <!-- Cute Gemini pixel star-cat head -->
+    <path
+        android:fillColor="#4285F4"
+        android:pathData="M6,5h2v2h-2z M16,5h2v2h-2z M5,7h14v11h-14z" />
+    <path
+        android:fillColor="#9B72CB"
+        android:pathData="M7,9h10v7h-10z" />
+    <!-- Eyes -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8,11h2v2h-2z M14,11h2v2h-2z" />
+    <!-- Gemini 4-point sparkle -->
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M12,2l1,2.5l2.5,1l-2.5,1l-1,2.5l-1,-2.5l-2.5,-1l2.5,-1z" />
+</vector>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gemini 桌宠</string>
+    <string name="channel_name">Gemini 桌宠悬浮服务</string>
+    <string name="notif_title">Gemini 小宠正在桌面上陪你 ✨</string>
+    <string name="notif_text">点击返回控制面板调整大小或切换状态</string>
+</resources>
