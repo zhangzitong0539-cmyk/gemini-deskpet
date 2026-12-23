@@ -8,18 +8,21 @@ import android.graphics.RectF
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * Custom pixel-art Canvas renderer for the Gemini desktop pet.
- * Inspired by Clawd & HachimiDeskpet:
- * - Blocky pixel mascot in a Gemini cosmic hoodie holding a mini pixel laptop
- * - 5 animated states: IDLE, THINKING, TYPING, HAPPY, SLEEPING
- * - Spring squish-and-stretch bounce on tap ("Q弹回弹")
+ * Purple pixel-art cat mascot matching the user's reference screenshot:
+ * - Blocky cosmic-purple pixel cat with pointy ears, 4 stubby legs, and wagging tail
+ * - 5 states matching the reference strip:
+ *   1. IDLE: standing + gentle tail wag + blinking
+ *   2. THINKING: pixel thought bubble (...) above head
+ *   3. TYPING: paws tapping on a mini pixel laptop
+ *   4. HAPPY: waving paw + happy ^ ^ eyes + bounce
+ *   5. SLEEPING: curled low + closed eyes + floating Z z
+ * - Spring squish-and-stretch ("Q弹回弹") on tap
  */
 class GeminiPetView @JvmOverloads constructor(
     context: Context,
@@ -43,31 +46,28 @@ class GeminiPetView @JvmOverloads constructor(
     private var squishStartMs = 0L
     private var isSquishing = false
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val paint = Paint().apply {
+        isAntiAlias = false // Crisp pixel art edges
         style = Paint.Style.FILL
     }
     private val rect = RectF()
 
-    // Gemini palette
-    private val colHoodDark = Color.parseColor("#3B82F6")     // Gemini Blue
-    private val colHoodMid = Color.parseColor("#60A5FA")      // Light Blue
-    private val colHoodPurple = Color.parseColor("#8B5CF6")   // Cosmic Purple
-    private val colHoodTrim = Color.parseColor("#A78BFA")     // Soft Lavender
-    private val colFace = Color.parseColor("#FFE4C4")         // Warm Peach
-    private val colBlush = Color.parseColor("#FDA4AF")        // Rosy Cheek
-    private val colEye = Color.parseColor("#1E293B")          // Deep Slate
-    private val colEyeShine = Color.parseColor("#FFFFFF")     // White
-    private val colLaptopBody = Color.parseColor("#64748B")   // Slate Silver
-    private val colLaptopDark = Color.parseColor("#475569")   // Darker Slate
-    private val colStarGold = Color.parseColor("#FDE047")     // Sparkle Gold
-    private val colStarBlue = Color.parseColor("#38BDF8")     // Sparkle Cyan
-    private val colStarPink = Color.parseColor("#F472B6")     // Sparkle Pink
-    private val colShadow = Color.parseColor("#33000000")     // Soft Ground Shadow
+    // Purple pixel cat palette (matching screenshot)
+    private val colCatMain = Color.parseColor("#8774E8")     // Cosmic Violet
+    private val colCatLight = Color.parseColor("#9D8DF1")    // Soft Highlight
+    private val colCatDark = Color.parseColor("#6855C7")     // Back legs / tail shade
+    private val colEye = Color.parseColor("#181336")         // Deep Pixel Eye
+    private val colBubbleBg = Color.parseColor("#E2E8F0")    // Thought bubble
+    private val colBubbleBorder = Color.parseColor("#64748B")
+    private val colLaptop = Color.parseColor("#CBD5E1")      // Mini laptop
+    private val colLaptopDark = Color.parseColor("#64748B")
+    private val colSleepZ = Color.parseColor("#CBD5E1")      // Z z
+    private val colShadow = Color.parseColor("#2A000000")
 
     private val frameRunnable = object : Runnable {
         override fun run() {
             invalidate()
-            postDelayed(this, 33L) // ~30 fps smooth pixel animation
+            postDelayed(this, 33L)
         }
     }
 
@@ -93,13 +93,12 @@ class GeminiPetView @JvmOverloads constructor(
         val now = SystemClock.uptimeMillis()
         val tSec = (now - stateStartMs) / 1000f
 
-        // 24x24 virtual pixel grid
         val grid = 24f
         val unit = minOf(width, height) / grid
         val offsetX = (width - unit * grid) / 2f
         val offsetY = (height - unit * grid) / 2f
 
-        // Compute squish spring
+        // Squish spring
         var sx = 1f
         var sy = 1f
         if (isSquishing) {
@@ -114,195 +113,191 @@ class GeminiPetView @JvmOverloads constructor(
             }
         }
 
-        // State-specific vertical bob / hop
         var bobY = 0f
         when (petState) {
-            PetState.IDLE -> bobY = sin(tSec * 2.4f) * 0.25f
-            PetState.THINKING -> bobY = sin(tSec * 3.2f) * 0.2f
-            PetState.TYPING -> bobY = sin(tSec * 14f) * 0.15f
+            PetState.IDLE -> bobY = sin(tSec * 2.4f) * 0.15f
+            PetState.THINKING -> bobY = sin(tSec * 3.0f) * 0.15f
+            PetState.TYPING -> bobY = sin(tSec * 16f) * 0.12f
             PetState.HAPPY -> {
-                val hop = abs(sin(tSec * 5.5f))
-                bobY = -hop * 2.4f
+                val hop = abs(sin(tSec * 5.2f))
+                bobY = -hop * 1.8f
                 if (!isSquishing) {
-                    sx = 1f - hop * 0.08f
-                    sy = 1f + hop * 0.10f
+                    sx = 1f - hop * 0.06f
+                    sy = 1f + hop * 0.08f
                 }
             }
-            PetState.SLEEPING -> bobY = 0.8f + sin(tSec * 1.4f) * 0.15f
+            PetState.SLEEPING -> bobY = 0f
         }
 
         canvas.save()
         canvas.translate(offsetX, offsetY)
 
         // Ground shadow
-        val shadowScale = if (petState == PetState.HAPPY) 0.75f else 1.0f
+        val shadowScale = if (petState == PetState.HAPPY) 0.78f else 1.0f
         paint.color = colShadow
-        val shadowW = 11f * shadowScale
-        val shadowX = (grid - shadowW) / 2f
-        drawPxRect(canvas, unit, shadowX, 21.2f, shadowW, 0.9f, radius = unit * 0.4f)
+        val shadowW = 12f * shadowScale
+        drawPx(canvas, unit, (grid - shadowW) / 2f - 0.5f, 20.8f, shadowW, 0.8f)
 
-        // Apply squish & bob around bottom-center anchor
-        val pivotX = 12f * unit
-        val pivotY = 21f * unit
+        val pivotX = 11.5f * unit
+        val pivotY = 20.8f * unit
         canvas.scale(sx, sy, pivotX, pivotY)
         canvas.translate(0f, bobY * unit)
 
-        // 1. Floating Gemini pixel sparkles around character
-        drawFloatingSparkles(canvas, unit, tSec)
-
-        // 2. Cute Gemini Dino/Cat Hoodie Ears & Spikes
-        paint.color = colHoodPurple
-        drawPx(canvas, unit, 7f, 5f, 2f, 2f)   // Left ear
-        drawPx(canvas, unit, 15f, 5f, 2f, 2f)  // Right ear
-        paint.color = colHoodTrim
-        drawPx(canvas, unit, 7.5f, 5.5f, 1f, 1f)
-        drawPx(canvas, unit, 15.5f, 5.5f, 1f, 1f)
-
-        // Top Gemini crest pixel
-        paint.color = colStarGold
-        drawPx(canvas, unit, 11.5f, 4.5f, 1f, 1f)
-
-        // 3. Hoodie Head & Body
-        paint.color = colHoodDark
-        drawPx(canvas, unit, 6f, 7f, 12f, 13f)
-        paint.color = colHoodMid
-        drawPx(canvas, unit, 7f, 7f, 10f, 2f) // Top highlight
-
-        // Side hoodie spikes (pixel dino/cat vibe like screenshot)
-        paint.color = colHoodPurple
-        drawPx(canvas, unit, 18f, 9f, 1f, 1.5f)
-        drawPx(canvas, unit, 18f, 12f, 1f, 1.5f)
-        drawPx(canvas, unit, 18f, 15f, 1f, 1.5f)
-
-        // 4. Inner Face Area
-        paint.color = colFace
-        drawPx(canvas, unit, 7.5f, 9f, 9f, 5.5f)
-
-        // Rosy cheeks
-        paint.color = colBlush
-        drawPx(canvas, unit, 8f, 12.5f, 1.2f, 0.9f)
-        drawPx(canvas, unit, 14.8f, 12.5f, 1.2f, 0.9f)
-
-        // 5. Eyes (state-dependent + blinking)
-        drawEyes(canvas, unit, tSec)
-
-        // 6. Paws & Mini Laptop
-        val pawOffsetL = if (petState == PetState.TYPING) sin(tSec * 22f) * 0.4f else 0f
-        val pawOffsetR = if (petState == PetState.TYPING) cos(tSec * 22f) * 0.4f else 0f
-
-        // Mini laptop in center
-        paint.color = colLaptopBody
-        drawPx(canvas, unit, 8f, 14.5f, 8f, 5.5f)
-        paint.color = colLaptopDark
-        drawPx(canvas, unit, 8f, 19.2f, 8f, 0.8f)
-
-        // Gemini 4-point pixel star logo on laptop back
-        paint.color = if (petState == PetState.THINKING || petState == PetState.TYPING) {
-            if (((tSec * 6).toInt() % 2) == 0) colStarGold else colStarBlue
+        if (petState == PetState.SLEEPING) {
+            drawSleepingCat(canvas, unit, tSec)
         } else {
-            Color.parseColor("#DBEAFE")
+            drawAwakeCat(canvas, unit, tSec)
         }
-        drawPx(canvas, unit, 11.5f, 16.5f, 1f, 1f)
-        drawPx(canvas, unit, 11f, 16.8f, 2f, 0.4f)
-        drawPx(canvas, unit, 11.8f, 16f, 0.4f, 2f)
 
-        // Left & Right Paws holding/typing on laptop
-        paint.color = colFace
-        drawPx(canvas, unit, 6f, 14.5f + pawOffsetL, 2.2f, 2f)
-        drawPx(canvas, unit, 15.8f, 14.5f + pawOffsetR, 2.2f, 2f)
-
-        // 7. State-specific overhead indicators (Thinking stars / Sleep Zzz)
-        drawStateOverlay(canvas, unit, tSec)
+        drawStateIndicator(canvas, unit, tSec)
 
         canvas.restore()
     }
 
-    private fun drawEyes(canvas: Canvas, unit: Float, tSec: Float) {
-        val isBlinking = (tSec % 3.5f) > 3.35f
+    private fun drawAwakeCat(canvas: Canvas, unit: Float, tSec: Float) {
+        // 1. Curved pixel tail on the right
+        val tailWag = sin(tSec * if (petState == PetState.HAPPY) 9f else 3.5f) * 0.55f
+        paint.color = colCatDark
+        drawPx(canvas, unit, 16.5f, 16.0f, 1.5f, 1.2f)
+        drawPx(canvas, unit, 17.8f, 15.0f + tailWag * 0.4f, 1.4f, 1.2f)
+        drawPx(canvas, unit, 18.8f, 13.8f + tailWag * 0.8f, 1.3f, 1.3f)
+        drawPx(canvas, unit, 19.6f, 12.6f + tailWag, 1.2f, 1.2f)
+
+        // 2. Back legs (darker purple for depth)
+        paint.color = colCatDark
+        drawPx(canvas, unit, 8.2f, 17.5f, 1.3f, 3.0f)
+        drawPx(canvas, unit, 12.6f, 17.5f, 1.3f, 3.0f)
+
+        // 3. Pointy cat ears
+        paint.color = colCatMain
+        drawPx(canvas, unit, 6.0f, 8.5f, 1.2f, 1.5f)
+        drawPx(canvas, unit, 6.0f, 9.5f, 2.4f, 1.5f)
+
+        drawPx(canvas, unit, 15.3f, 8.5f, 1.2f, 1.5f)
+        drawPx(canvas, unit, 14.1f, 9.5f, 2.4f, 1.5f)
+
+        // 4. Blocky cat body
+        paint.color = colCatMain
+        drawPx(canvas, unit, 6.0f, 10.8f, 10.5f, 7.0f)
+        // Subtle top highlight
+        paint.color = colCatLight
+        drawPx(canvas, unit, 7.2f, 10.8f, 8.1f, 1.0f)
+
+        // 5. Front legs (animated for TYPING / HAPPY)
+        paint.color = colCatMain
+        when (petState) {
+            PetState.TYPING -> {
+                // Mini pixel laptop in front on the left
+                paint.color = colLaptopDark
+                drawPx(canvas, unit, 2.0f, 18.8f, 5.2f, 0.9f)
+                paint.color = colLaptop
+                drawPx(canvas, unit, 2.2f, 16.0f, 1.0f, 3.0f)
+                drawPx(canvas, unit, 3.0f, 18.2f, 4.0f, 0.8f)
+
+                // Front paws tapping
+                val pawL = sin(tSec * 22f) * 0.45f
+                val pawR = cos(tSec * 22f) * 0.45f
+                paint.color = colCatMain
+                drawPx(canvas, unit, 5.2f, 16.6f + pawL, 1.5f, 1.4f)
+                drawPx(canvas, unit, 6.8f, 17.5f + pawR, 1.4f, 2.8f)
+                drawPx(canvas, unit, 14.8f, 17.5f, 1.4f, 3.0f)
+            }
+            PetState.HAPPY -> {
+                // Raised waving paw on the right!
+                val wave = sin(tSec * 12f) * 0.5f
+                drawPx(canvas, unit, 6.2f, 17.5f, 1.4f, 3.0f)
+                drawPx(canvas, unit, 14.8f, 17.5f, 1.4f, 3.0f)
+                drawPx(canvas, unit, 16.2f, 12.2f + wave, 1.5f, 2.4f)
+                drawPx(canvas, unit, 16.8f, 11.2f + wave, 1.2f, 1.2f)
+            }
+            else -> {
+                drawPx(canvas, unit, 6.2f, 17.5f, 1.4f, 3.0f)
+                drawPx(canvas, unit, 14.8f, 17.5f, 1.4f, 3.0f)
+            }
+        }
+
+        // 6. Eyes
+        val isBlinking = (tSec % 3.6f) > 3.45f
         paint.color = colEye
         when {
-            petState == PetState.SLEEPING || isBlinking -> {
-                drawPx(canvas, unit, 8.8f, 11.3f, 1.8f, 0.6f)
-                drawPx(canvas, unit, 13.4f, 11.3f, 1.8f, 0.6f)
+            isBlinking -> {
+                drawPx(canvas, unit, 7.8f, 13.8f, 1.7f, 0.6f)
+                drawPx(canvas, unit, 13.0f, 13.8f, 1.7f, 0.6f)
             }
             petState == PetState.HAPPY -> {
                 // Happy ^ ^ pixel eyes
-                drawPx(canvas, unit, 8.8f, 11.2f, 0.7f, 0.7f)
-                drawPx(canvas, unit, 9.4f, 10.6f, 0.8f, 0.7f)
-                drawPx(canvas, unit, 10.1f, 11.2f, 0.7f, 0.7f)
+                drawPx(canvas, unit, 7.8f, 13.5f, 0.6f, 0.6f)
+                drawPx(canvas, unit, 8.3f, 12.9f, 0.7f, 0.6f)
+                drawPx(canvas, unit, 8.9f, 13.5f, 0.6f, 0.6f)
 
-                drawPx(canvas, unit, 13.2f, 11.2f, 0.7f, 0.7f)
-                drawPx(canvas, unit, 13.8f, 10.6f, 0.8f, 0.7f)
-                drawPx(canvas, unit, 14.5f, 11.2f, 0.7f, 0.7f)
-            }
-            petState == PetState.THINKING -> {
-                // Looking up/sideways
-                drawPx(canvas, unit, 9f, 10.3f, 1.5f, 1.6f)
-                drawPx(canvas, unit, 13.6f, 10.3f, 1.5f, 1.6f)
-                paint.color = colEyeShine
-                drawPx(canvas, unit, 9.8f, 10.5f, 0.5f, 0.5f)
-                drawPx(canvas, unit, 14.4f, 10.5f, 0.5f, 0.5f)
+                drawPx(canvas, unit, 12.9f, 13.5f, 0.6f, 0.6f)
+                drawPx(canvas, unit, 13.4f, 12.9f, 0.7f, 0.6f)
+                drawPx(canvas, unit, 14.0f, 13.5f, 0.6f, 0.6f)
             }
             else -> {
-                // Cute standard pixel eyes
-                drawPx(canvas, unit, 8.9f, 10.5f, 1.5f, 1.7f)
-                drawPx(canvas, unit, 13.6f, 10.5f, 1.5f, 1.7f)
-                paint.color = colEyeShine
-                drawPx(canvas, unit, 9.1f, 10.7f, 0.5f, 0.5f)
-                drawPx(canvas, unit, 13.8f, 10.7f, 0.5f, 0.5f)
+                // Classic square pixel eyes like the screenshot
+                drawPx(canvas, unit, 7.8f, 13.0f, 1.6f, 1.7f)
+                drawPx(canvas, unit, 13.0f, 13.0f, 1.6f, 1.7f)
             }
         }
     }
 
-    private fun drawFloatingSparkles(canvas: Canvas, unit: Float, tSec: Float) {
-        val speed = when (petState) {
-            PetState.TYPING, PetState.HAPPY -> 3.8f
-            PetState.SLEEPING -> 0.7f
-            else -> 1.8f
-        }
-        val pts = listOf(
-            Triple(3.2f, 15.5f, colStarBlue),
-            Triple(20.0f, 9.5f, colStarBlue),
-            Triple(19.6f, 15.2f, colStarPink),
-            Triple(4.0f, 8.0f, colStarGold)
-        )
-        pts.forEachIndexed { idx, (bx, by, color) ->
-            val dy = sin(tSec * speed + idx * 1.6f) * 0.7f
-            paint.color = color
-            drawPx(canvas, unit, bx, by + dy, 0.9f, 0.9f)
-        }
+    private fun drawSleepingCat(canvas: Canvas, unit: Float, tSec: Float) {
+        val breathe = sin(tSec * 1.6f) * 0.15f
+        // Flattened curled purple cat body
+        paint.color = colCatDark
+        drawPx(canvas, unit, 16.5f, 18.8f, 2.5f, 1.2f) // tucked tail
+
+        paint.color = colCatMain
+        // Low ears
+        drawPx(canvas, unit, 6.2f, 13.6f + breathe, 1.4f, 1.4f)
+        drawPx(canvas, unit, 14.8f, 13.6f + breathe, 1.4f, 1.4f)
+        // Low body
+        drawPx(canvas, unit, 6.0f, 14.8f + breathe, 11.0f, 5.5f - breathe)
+        paint.color = colCatLight
+        drawPx(canvas, unit, 7.2f, 14.8f + breathe, 8.6f, 0.8f)
+
+        // Closed sleepy eyes
+        paint.color = colEye
+        drawPx(canvas, unit, 7.8f, 17.2f + breathe, 1.7f, 0.6f)
+        drawPx(canvas, unit, 12.8f, 17.2f + breathe, 1.7f, 0.6f)
     }
 
-    private fun drawStateOverlay(canvas: Canvas, unit: Float, tSec: Float) {
+    private fun drawStateIndicator(canvas: Canvas, unit: Float, tSec: Float) {
         when (petState) {
             PetState.THINKING -> {
-                // Orbiting Gemini thinking dots above head
+                // Pixel thought bubble (...) above head like screenshot
+                paint.color = colBubbleBorder
+                drawPx(canvas, unit, 7.8f, 2.6f, 7.0f, 3.8f)
+                paint.color = colBubbleBg
+                drawPx(canvas, unit, 8.3f, 3.1f, 6.0f, 2.8f)
+                // Little bubble tail
+                paint.color = colBubbleBg
+                drawPx(canvas, unit, 10.8f, 6.5f, 1.0f, 0.8f)
+                drawPx(canvas, unit, 10.4f, 7.5f, 0.7f, 0.6f)
+
+                // Animated 3 dots
+                val activeDot = ((tSec * 3.5f).toInt()) % 3
                 for (i in 0..2) {
-                    val phase = (tSec * 4f + i * 1.2f)
-                    val yOff = sin(phase) * 0.45f
-                    paint.color = when (i) {
-                        0 -> colStarBlue
-                        1 -> colHoodPurple
-                        else -> colStarGold
-                    }
-                    drawPx(canvas, unit, 10.2f + i * 1.6f, 2.2f + yOff, 0.9f, 0.9f)
+                    paint.color = if (i == activeDot) colCatMain else colEye
+                    val dy = if (i == activeDot) -0.3f else 0f
+                    drawPx(canvas, unit, 9.4f + i * 1.6f, 4.1f + dy, 0.8f, 0.8f)
                 }
             }
             PetState.SLEEPING -> {
-                // Floating pixel Zzz
-                val drift = (tSec * 0.9f) % 2.0f
-                paint.color = colStarBlue
-                val zx = 17.5f + drift * 0.6f
-                val zy = 5.5f - drift * 1.5f
-                drawPx(canvas, unit, zx, zy, 1.4f, 0.4f)
-                drawPx(canvas, unit, zx + 0.5f, zy + 0.4f, 0.5f, 0.4f)
-                drawPx(canvas, unit, zx, zy + 0.8f, 1.4f, 0.4f)
-            }
-            PetState.HAPPY -> {
-                // Burst stars
-                val pulse = abs(sin(tSec * 6f))
-                paint.color = colStarGold
-                drawPx(canvas, unit, 11.5f, 1.6f - pulse * 0.6f, 1.1f, 1.1f)
+                // Floating Z z like screenshot
+                val drift = (tSec * 0.8f) % 1.8f
+                paint.color = colSleepZ
+                val zx = 16.5f + drift * 0.5f
+                val zy = 10.5f - drift * 1.4f
+                drawPx(canvas, unit, zx, zy, 1.8f, 0.45f)
+                drawPx(canvas, unit, zx + 0.6f, zy + 0.45f, 0.6f, 0.45f)
+                drawPx(canvas, unit, zx, zy + 0.9f, 1.8f, 0.45f)
+
+                // Smaller z
+                drawPx(canvas, unit, 14.5f, 12.2f - drift * 0.7f, 1.1f, 0.35f)
+                drawPx(canvas, unit, 14.9f, 12.55f - drift * 0.7f, 0.4f, 0.35f)
+                drawPx(canvas, unit, 14.5f, 12.9f - drift * 0.7f, 1.1f, 0.35f)
             }
             else -> Unit
         }
@@ -311,18 +306,5 @@ class GeminiPetView @JvmOverloads constructor(
     private fun drawPx(canvas: Canvas, unit: Float, gx: Float, gy: Float, gw: Float, gh: Float) {
         rect.set(gx * unit, gy * unit, (gx + gw) * unit, (gy + gh) * unit)
         canvas.drawRect(rect, paint)
-    }
-
-    private fun drawPxRect(
-        canvas: Canvas,
-        unit: Float,
-        gx: Float,
-        gy: Float,
-        gw: Float,
-        gh: Float,
-        radius: Float
-    ) {
-        rect.set(gx * unit, gy * unit, (gx + gw) * unit, (gy + gh) * unit)
-        canvas.drawRoundRect(rect, radius, radius, paint)
     }
 }

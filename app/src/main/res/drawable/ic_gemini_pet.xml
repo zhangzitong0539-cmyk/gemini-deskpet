@@ -4,23 +4,19 @@
     android:height="108dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Background rounded square -->
     <path
         android:fillColor="#0F172A"
         android:pathData="M0,0h24v24h-24z" />
-    <!-- Cute Gemini pixel star-cat head -->
+    <!-- Purple pixel cat ears & body -->
     <path
-        android:fillColor="#4285F4"
-        android:pathData="M6,5h2v2h-2z M16,5h2v2h-2z M5,7h14v11h-14z" />
+        android:fillColor="#8774E8"
+        android:pathData="M5,6h2v2h-2z M15,6h2v2h-2z M5,8h12v8h-12z M5,16h2v3h-2z M15,16h2v3h-2z" />
+    <!-- Back legs & tail -->
     <path
-        android:fillColor="#9B72CB"
-        android:pathData="M7,9h10v7h-10z" />
+        android:fillColor="#6855C7"
+        android:pathData="M8,16h2v3h-2z M12,16h2v3h-2z M17,13h2v2h-2z M19,11h2v2h-2z" />
     <!-- Eyes -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M8,11h2v2h-2z M14,11h2v2h-2z" />
-    <!-- Gemini 4-point sparkle -->
-    <path
-        android:fillColor="#FDE047"
-        android:pathData="M12,2l1,2.5l2.5,1l-2.5,1l-1,2.5l-1,-2.5l-2.5,-1l2.5,-1z" />
+        android:fillColor="#181336"
+        android:pathData="M7,10.5h2v2h-2z M13,10.5h2v2h-2z" />
 </vector>
