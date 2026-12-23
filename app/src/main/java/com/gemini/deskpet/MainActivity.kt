@@ -55,12 +55,13 @@ class MainActivity : AppCompatActivity() {
         val chipGroupState = findViewById<ChipGroup>(R.id.chipGroupState)
         val seekSize = findViewById<SeekBar>(R.id.seekSize)
         val seekAlpha = findViewById<SeekBar>(R.id.seekAlpha)
+        val switchGravity = findViewById<MaterialSwitch>(R.id.switchGravity)
+        val switchEdgeWalk = findViewById<MaterialSwitch>(R.id.switchEdgeWalk)
+        val switchHaptic = findViewById<MaterialSwitch>(R.id.switchHaptic)
         val switchJustPet = findViewById<MaterialSwitch>(R.id.switchJustPet)
 
-        // Restore saved settings
         val savedSize = prefs.getInt("size_dp", 110)
         val savedAlpha = prefs.getFloat("alpha", 1.0f)
-        val savedJustPet = prefs.getBoolean("just_pet", false)
 
         seekSize.progress = (savedSize - 64).coerceIn(0, 136)
         txtSizeLabel.text = "桌宠大小：$savedSize dp"
@@ -70,10 +71,14 @@ class MainActivity : AppCompatActivity() {
         txtAlphaLabel.text = "透明度：$alphaPct%"
         previewPetView.petAlpha = savedAlpha
 
-        switchJustPet.isChecked = savedJustPet
+        switchGravity.isChecked = prefs.getBoolean("gravity_enabled", true)
+        switchEdgeWalk.isChecked = prefs.getBoolean("edge_walk_enabled", true)
+        switchHaptic.isChecked = prefs.getBoolean("haptic_enabled", true)
+        switchJustPet.isChecked = prefs.getBoolean("just_pet", false)
 
         previewPetView.setOnClickListener {
             previewPetView.triggerSquish()
+            previewPetView.spawnParticles(ParticleType.HEART, 4)
         }
 
         btnToggleOverlay.setOnClickListener {
@@ -86,6 +91,7 @@ class MainActivity : AppCompatActivity() {
 
         chipGroupState.setOnCheckedStateChangeListener { _, checkedIds ->
             val state = when (checkedIds.firstOrNull()) {
+                R.id.chipWalking -> PetState.WALKING
                 R.id.chipThinking -> PetState.THINKING
                 R.id.chipTyping -> PetState.TYPING
                 R.id.chipHappy -> PetState.HAPPY
@@ -119,6 +125,21 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(sb: SeekBar?) = Unit
             override fun onStopTrackingTouch(sb: SeekBar?) = Unit
         })
+
+        switchGravity.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("gravity_enabled", isChecked).apply()
+            sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_GRAVITY, isChecked))
+        }
+
+        switchEdgeWalk.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("edge_walk_enabled", isChecked).apply()
+            sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_EDGE_WALK, isChecked))
+        }
+
+        switchHaptic.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("haptic_enabled", isChecked).apply()
+            sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_HAPTIC, isChecked))
+        }
 
         switchJustPet.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("just_pet", isChecked).apply()

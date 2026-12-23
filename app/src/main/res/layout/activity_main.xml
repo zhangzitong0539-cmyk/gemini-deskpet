@@ -99,6 +99,13 @@
                     android:text="待机" />
 
                 <com.google.android.material.chip.Chip
+                    android:id="@+id/chipWalking"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="散步" />
+
+                <com.google.android.material.chip.Chip
                     android:id="@+id/chipThinking"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
@@ -171,10 +178,40 @@
                 android:progress="65" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchJustPet"
+                android:id="@+id/switchGravity"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
+                android:checked="true"
+                android:text="重力与陀螺仪晃动（倾斜手机/甩飞反弹）"
+                android:textColor="#E2E8F0"
+                android:textSize="14sp" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchEdgeWalk"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:checked="true"
+                android:text="屏幕边缘自动散步巡逻"
+                android:textColor="#E2E8F0"
+                android:textSize="14sp" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchHaptic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:checked="true"
+                android:text="点击与碰撞震动反馈"
+                android:textColor="#E2E8F0"
+                android:textSize="14sp" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchJustPet"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
                 android:text="「只是摸摸」模式（点击只回弹不切状态）"
                 android:textColor="#E2E8F0"
                 android:textSize="14sp" />
