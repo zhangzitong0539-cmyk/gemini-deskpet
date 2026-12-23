@@ -9,6 +9,6 @@
 - **自定义调节**：支持调整桌宠大小（64–200 dp）与透明度。
 
 ## 安装使用
-1. 前往 [Releases](../../releases) 下载最新的 `GeminiDeskpet-v1.0.0.apk` 并安装到 Android 手机（需 Android 8.0+）。
+1. 直接下载 APK：[点击下载 GeminiDeskpet-v1.0.0.apk](https://github.com/zhangzitong0539-cmyk/gemini-deskpet/raw/main/GeminiDeskpet-v1.0.0.apk) 并安装到 Android 手机（需 Android 8.0+）。
 2. 打开 App 点击 **「开启桌面悬浮宠」**，按提示授予「悬浮窗权限」即可。
 3. 长按桌面上的小宠可随时返回设置面板。
