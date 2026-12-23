@@ -21,7 +21,8 @@ enum class ParticleType {
 /**
  * Purple pixel-art cat mascot with:
  * - 7 animated states (IDLE, WALKING, THINKING, TYPING, HAPPY, FALLING, SLEEPING)
- * - Horizontal facing flip & physics tilt angle
+ * - 4-wall rotation support (BOTTOM=0, LEFT=90, RIGHT=-90, TOP=180)
+ * - Explicit horizontal flip (unflipped cat faces local -X with tail on local +X)
  * - Spring squish-and-stretch ("Q弹回弹")
  * - Built-in pixel particle system (hearts, stars, landing dust puffs)
  */
@@ -57,9 +58,20 @@ class GeminiPetView @JvmOverloads constructor(
             alpha = field
         }
 
-    var facingLeft: Boolean = false
+    /**
+     * Unflipped cat has face on local -X and tail on local +X.
+     * Set flipHorizontal = true to face local +X (tail on local -X).
+     */
+    var flipHorizontal: Boolean = false
+
+    /** 0f = bottom, 90f = left wall, -90f = right wall, 180f = top ceiling */
+    var targetWallRotation: Float = 0f
+    private var currentWallRotation: Float = 0f
+
     var targetTiltDegrees: Float = 0f
     private var currentTiltDegrees: Float = 0f
+
+    var isDefyingGravity: Boolean = false
 
     private var stateStartMs = SystemClock.uptimeMillis()
     private var squishStartMs = 0L
@@ -94,7 +106,7 @@ class GeminiPetView @JvmOverloads constructor(
     private val frameRunnable = object : Runnable {
         override fun run() {
             invalidate()
-            postDelayed(this, 16L) // ~60 fps smooth physics & particles
+            postDelayed(this, 16L)
         }
     }
 
@@ -138,9 +150,9 @@ class GeminiPetView @JvmOverloads constructor(
                 else -> 11.5f + Random.nextFloat() * 4f - 2f
             }
             val startY = when (type) {
-                ParticleType.DUST -> 20.2f
+                ParticleType.DUST -> 19.5f
                 ParticleType.HEART -> 9.0f
-                else -> 13.0f
+                else -> 12.5f
             }
             particles.add(
                 Particle(
@@ -171,7 +183,11 @@ class GeminiPetView @JvmOverloads constructor(
         val offsetX = (width - unit * grid) / 2f
         val offsetY = (height - unit * grid) / 2f
 
-        // Smooth tilt interpolation
+        // Shortest-angle interpolation for wall rotation & tilt
+        var diff = targetWallRotation - currentWallRotation
+        while (diff > 180f) diff -= 360f
+        while (diff < -180f) diff += 360f
+        currentWallRotation += diff * 0.22f
         currentTiltDegrees += (targetTiltDegrees - currentTiltDegrees) * 0.18f
 
         // Squish spring
@@ -210,7 +226,12 @@ class GeminiPetView @JvmOverloads constructor(
         canvas.save()
         canvas.translate(offsetX, offsetY)
 
-        // Ground shadow (hidden when falling in mid-air)
+        // Wall rotation around view center (12, 12) + tilt
+        canvas.save()
+        val center = 12f * unit
+        canvas.rotate(currentWallRotation + currentTiltDegrees, center, center)
+
+        // Wall/ground shadow under feet
         if (petState != PetState.FALLING) {
             val shadowScale = if (petState == PetState.HAPPY) 0.78f else 1.0f
             paint.color = colShadow
@@ -218,12 +239,10 @@ class GeminiPetView @JvmOverloads constructor(
             drawPx(canvas, unit, (grid - shadowW) / 2f - 0.5f, 20.8f, shadowW, 0.8f)
         }
 
-        // Character transforms: bottom-center pivot, tilt, horizontal flip, squish, bob
-        canvas.save()
+        // Flip & squish around bottom-center feet anchor
         val pivotX = 12f * unit
         val pivotY = 20.8f * unit
-        canvas.rotate(currentTiltDegrees, pivotX, 15f * unit)
-        val flipX = if (facingLeft) -1f else 1f
+        val flipX = if (flipHorizontal) -1f else 1f
         canvas.scale(sx * flipX, sy, pivotX, pivotY)
         canvas.translate(0f, bobY * unit)
 
@@ -234,16 +253,27 @@ class GeminiPetView @JvmOverloads constructor(
         }
 
         drawStateIndicator(canvas, unit, tSec)
+
+        // Anti-gravity aura sparkle when cat decides to defy gravity!
+        if (isDefyingGravity && petState != PetState.SLEEPING) {
+            val pulse = abs(sin(tSec * 5f))
+            paint.color = colStarCyan
+            paint.alpha = (160 + (pulse * 95).toInt()).coerceIn(0, 255)
+            drawPx(canvas, unit, 11.0f, 6.2f - pulse * 0.5f, 1.0f, 1.0f)
+            paint.color = colStarGold
+            drawPx(canvas, unit, 18.8f, 9.0f + pulse * 0.4f, 0.8f, 0.8f)
+            paint.alpha = 255
+        }
+
         canvas.restore()
 
-        // Update and draw particles in unflipped space
+        // Particles in screen space
         updateAndDrawParticles(canvas, unit, dtFrame)
 
         canvas.restore()
     }
 
     private fun drawAwakeCat(canvas: Canvas, unit: Float, tSec: Float) {
-        // 1. Curved pixel tail
         val tailSpeed = when (petState) {
             PetState.HAPPY, PetState.WALKING -> 9f
             PetState.FALLING -> 16f
@@ -256,7 +286,7 @@ class GeminiPetView @JvmOverloads constructor(
         drawPx(canvas, unit, 18.8f, 13.8f + tailWag * 0.8f, 1.3f, 1.3f)
         drawPx(canvas, unit, 19.6f, 12.6f + tailWag, 1.2f, 1.2f)
 
-        // 2. Back legs
+        // Back legs
         paint.color = colCatDark
         when (petState) {
             PetState.WALKING -> {
@@ -276,7 +306,7 @@ class GeminiPetView @JvmOverloads constructor(
             }
         }
 
-        // 3. Pointy cat ears
+        // Pointy cat ears
         paint.color = colCatMain
         drawPx(canvas, unit, 6.0f, 8.5f, 1.2f, 1.5f)
         drawPx(canvas, unit, 6.0f, 9.5f, 2.4f, 1.5f)
@@ -284,13 +314,13 @@ class GeminiPetView @JvmOverloads constructor(
         drawPx(canvas, unit, 15.3f, 8.5f, 1.2f, 1.5f)
         drawPx(canvas, unit, 14.1f, 9.5f, 2.4f, 1.5f)
 
-        // 4. Blocky cat body
+        // Blocky cat body
         paint.color = colCatMain
         drawPx(canvas, unit, 6.0f, 10.8f, 10.5f, 7.0f)
         paint.color = colCatLight
         drawPx(canvas, unit, 7.2f, 10.8f, 8.1f, 1.0f)
 
-        // 5. Front legs
+        // Front legs
         paint.color = colCatMain
         when (petState) {
             PetState.WALKING -> {
@@ -331,12 +361,11 @@ class GeminiPetView @JvmOverloads constructor(
             }
         }
 
-        // 6. Eyes
+        // Eyes
         val isBlinking = (tSec % 3.6f) > 3.45f
         paint.color = colEye
         when {
             petState == PetState.FALLING -> {
-                // Dizzy / surprised > < eyes!
                 drawPx(canvas, unit, 7.6f, 12.8f, 0.7f, 0.7f)
                 drawPx(canvas, unit, 8.3f, 13.4f, 0.7f, 0.7f)
                 drawPx(canvas, unit, 7.6f, 14.0f, 0.7f, 0.7f)
@@ -430,7 +459,7 @@ class GeminiPetView @JvmOverloads constructor(
             if (p.type == ParticleType.DUST) {
                 p.vy += 4f * dt
             } else {
-                p.vy -= 1.5f * dt // float upward
+                p.vy -= 1.5f * dt
             }
 
             val alphaRatio = (1f - p.life / p.maxLife).coerceIn(0f, 1f)
@@ -439,7 +468,6 @@ class GeminiPetView @JvmOverloads constructor(
 
             when (p.type) {
                 ParticleType.HEART -> {
-                    // Mini 3x3 pixel heart
                     val s = p.size * 0.55f
                     drawPx(canvas, unit, p.x - s, p.y - s, s, s)
                     drawPx(canvas, unit, p.x + s * 0.2f, p.y - s, s, s)
@@ -447,7 +475,6 @@ class GeminiPetView @JvmOverloads constructor(
                     drawPx(canvas, unit, p.x - s * 0.4f, p.y + s, s, s)
                 }
                 ParticleType.STAR -> {
-                    // Pixel 4-point star
                     val s = p.size * 0.65f
                     drawPx(canvas, unit, p.x - s, p.y, s * 3f, s)
                     drawPx(canvas, unit, p.x, p.y - s, s, s * 3f)

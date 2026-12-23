@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
         val seekAlpha = findViewById<SeekBar>(R.id.seekAlpha)
         val switchGravity = findViewById<MaterialSwitch>(R.id.switchGravity)
         val switchEdgeWalk = findViewById<MaterialSwitch>(R.id.switchEdgeWalk)
+        val switchDefyGravity = findViewById<MaterialSwitch>(R.id.switchDefyGravity)
         val switchHaptic = findViewById<MaterialSwitch>(R.id.switchHaptic)
         val switchJustPet = findViewById<MaterialSwitch>(R.id.switchJustPet)
 
@@ -73,6 +74,7 @@ class MainActivity : AppCompatActivity() {
 
         switchGravity.isChecked = prefs.getBoolean("gravity_enabled", true)
         switchEdgeWalk.isChecked = prefs.getBoolean("edge_walk_enabled", true)
+        switchDefyGravity.isChecked = prefs.getBoolean("defy_gravity_allowed", true)
         switchHaptic.isChecked = prefs.getBoolean("haptic_enabled", true)
         switchJustPet.isChecked = prefs.getBoolean("just_pet", false)
 
@@ -134,6 +136,11 @@ class MainActivity : AppCompatActivity() {
         switchEdgeWalk.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("edge_walk_enabled", isChecked).apply()
             sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_EDGE_WALK, isChecked))
+        }
+
+        switchDefyGravity.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("defy_gravity_allowed", isChecked).apply()
+            sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_DEFY_GRAVITY, isChecked))
         }
 
         switchHaptic.setOnCheckedChangeListener { _, isChecked ->

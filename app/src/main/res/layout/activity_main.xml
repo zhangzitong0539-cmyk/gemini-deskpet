@@ -193,7 +193,17 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:checked="true"
-                android:text="屏幕边缘自动散步巡逻"
+                android:text="屏幕四边自动散步（上下左右爬墙）"
+                android:textColor="#E2E8F0"
+                android:textSize="14sp" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchDefyGravity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:checked="true"
+                android:text="允许猫猫自主反抗重力（贴墙/倒挂）"
                 android:textColor="#E2E8F0"
                 android:textSize="14sp" />
 
