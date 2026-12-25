@@ -6,6 +6,8 @@ enum class PetState(val label: String) {
     THINKING("思考"),
     TYPING("打字"),
     HAPPY("开心跳跃"),
+    JUMPING("飞跃"),
+    HISSING("哈气"),
     FALLING("失重飞翔"),
     SLEEPING("睡觉")
 }

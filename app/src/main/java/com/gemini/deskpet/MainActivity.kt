@@ -7,7 +7,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import android.view.MotionEvent
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -17,15 +20,19 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import kotlin.math.hypot
+import kotlin.math.pow
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var previewPetView: GeminiPetView
+    private lateinit var txtPreviewHint: TextView
     private lateinit var btnToggleOverlay: MaterialButton
     private lateinit var txtSizeLabel: TextView
     private lateinit var txtAlphaLabel: TextView
 
     private val prefs by lazy { getSharedPreferences("deskpet_prefs", Context.MODE_PRIVATE) }
+    private val handler = Handler(Looper.getMainLooper())
 
     private val overlayPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -48,18 +55,29 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         previewPetView = findViewById(R.id.previewPetView)
+        txtPreviewHint = findViewById(R.id.txtPreviewHint)
         btnToggleOverlay = findViewById(R.id.btnToggleOverlay)
         txtSizeLabel = findViewById(R.id.txtSizeLabel)
         txtAlphaLabel = findViewById(R.id.txtAlphaLabel)
 
         val chipGroupState = findViewById<ChipGroup>(R.id.chipGroupState)
+        val chipGroupHead = findViewById<ChipGroup>(R.id.chipGroupHead)
+        val chipGroupFace = findViewById<ChipGroup>(R.id.chipGroupFace)
+        val chipGroupNeck = findViewById<ChipGroup>(R.id.chipGroupNeck)
+
         val seekSize = findViewById<SeekBar>(R.id.seekSize)
         val seekAlpha = findViewById<SeekBar>(R.id.seekAlpha)
         val switchGravity = findViewById<MaterialSwitch>(R.id.switchGravity)
         val switchEdgeWalk = findViewById<MaterialSwitch>(R.id.switchEdgeWalk)
+        val switchWallJump = findViewById<MaterialSwitch>(R.id.switchWallJump)
         val switchDefyGravity = findViewById<MaterialSwitch>(R.id.switchDefyGravity)
         val switchHaptic = findViewById<MaterialSwitch>(R.id.switchHaptic)
         val switchJustPet = findViewById<MaterialSwitch>(R.id.switchJustPet)
+
+        val btnFeedFish = findViewById<MaterialButton>(R.id.btnFeedFish)
+        val btnRecenter = findViewById<MaterialButton>(R.id.btnRecenter)
+        val btnWallJump = findViewById<MaterialButton>(R.id.btnWallJump)
+        val btnHiss = findViewById<MaterialButton>(R.id.btnHiss)
 
         val savedSize = prefs.getInt("size_dp", 110)
         val savedAlpha = prefs.getFloat("alpha", 1.0f)
@@ -74,18 +92,45 @@ class MainActivity : AppCompatActivity() {
 
         switchGravity.isChecked = prefs.getBoolean("gravity_enabled", true)
         switchEdgeWalk.isChecked = prefs.getBoolean("edge_walk_enabled", true)
+        switchWallJump.isChecked = prefs.getBoolean("wall_jump_enabled", true)
         switchDefyGravity.isChecked = prefs.getBoolean("defy_gravity_allowed", true)
         switchHaptic.isChecked = prefs.getBoolean("haptic_enabled", true)
         switchJustPet.isChecked = prefs.getBoolean("just_pet", false)
 
-        val btnFeedFish = findViewById<MaterialButton>(R.id.btnFeedFish)
-        val btnRecenter = findViewById<MaterialButton>(R.id.btnRecenter)
+        // Restore accessories
+        val headAcc = runCatching { HeadAccessory.valueOf(prefs.getString("head_acc", "NONE") ?: "NONE") }.getOrDefault(HeadAccessory.NONE)
+        val faceAcc = runCatching { FaceAccessory.valueOf(prefs.getString("face_acc", "NONE") ?: "NONE") }.getOrDefault(FaceAccessory.NONE)
+        val neckAcc = runCatching { NeckAccessory.valueOf(prefs.getString("neck_acc", "NONE") ?: "NONE") }.getOrDefault(NeckAccessory.NONE)
+        previewPetView.accessories = PetAccessories(headAcc, faceAcc, neckAcc)
 
-        previewPetView.setOnClickListener {
-            previewPetView.triggerSquish()
-            previewPetView.spawnParticles(ParticleType.HEART, 4)
-            previewPetView.spawnParticles(ParticleType.NOTE, 2)
-        }
+        chipGroupHead.check(
+            when (headAcc) {
+                HeadAccessory.CROWN -> R.id.headCrown
+                HeadAccessory.WITCH_HAT -> R.id.headWitch
+                HeadAccessory.SPROUT -> R.id.headSprout
+                HeadAccessory.HALO -> R.id.headHalo
+                HeadAccessory.HEADPHONES -> R.id.headHeadphones
+                HeadAccessory.BOW -> R.id.headBow
+                HeadAccessory.NONE -> R.id.headNone
+            }
+        )
+        chipGroupFace.check(
+            when (faceAcc) {
+                FaceAccessory.SUNGLASSES -> R.id.faceSunglasses
+                FaceAccessory.BLUSH -> R.id.faceBlush
+                FaceAccessory.NONE -> R.id.faceNone
+            }
+        )
+        chipGroupNeck.check(
+            when (neckAcc) {
+                NeckAccessory.SCARF -> R.id.neckScarf
+                NeckAccessory.BELL -> R.id.neckBell
+                NeckAccessory.BOWTIE -> R.id.neckBowtie
+                NeckAccessory.NONE -> R.id.neckNone
+            }
+        )
+
+        setupPreviewTailGrab()
 
         btnFeedFish.setOnClickListener {
             previewPetView.triggerSquish()
@@ -111,6 +156,26 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        btnWallJump.setOnClickListener {
+            previewPetView.petState = PetState.JUMPING
+            previewPetView.triggerSquish(1.1f)
+            previewPetView.spawnParticles(ParticleType.WIND, 5)
+            if (PetOverlayService.isRunning) {
+                startService(Intent(this, PetOverlayService::class.java).apply {
+                    action = PetOverlayService.ACTION_WALL_JUMP
+                })
+            }
+        }
+
+        btnHiss.setOnClickListener {
+            triggerPreviewHiss()
+            if (PetOverlayService.isRunning) {
+                startService(Intent(this, PetOverlayService::class.java).apply {
+                    action = PetOverlayService.ACTION_HISS
+                })
+            }
+        }
+
         btnToggleOverlay.setOnClickListener {
             if (PetOverlayService.isRunning) {
                 stopPetService()
@@ -125,11 +190,57 @@ class MainActivity : AppCompatActivity() {
                 R.id.chipThinking -> PetState.THINKING
                 R.id.chipTyping -> PetState.TYPING
                 R.id.chipHappy -> PetState.HAPPY
+                R.id.chipJumping -> PetState.JUMPING
+                R.id.chipHissing -> PetState.HISSING
                 R.id.chipSleeping -> PetState.SLEEPING
                 else -> PetState.IDLE
             }
             previewPetView.petState = state
             sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_STATE, state.name))
+        }
+
+        chipGroupHead.setOnCheckedStateChangeListener { _, checkedIds ->
+            val sel = when (checkedIds.firstOrNull()) {
+                R.id.headCrown -> HeadAccessory.CROWN
+                R.id.headWitch -> HeadAccessory.WITCH_HAT
+                R.id.headSprout -> HeadAccessory.SPROUT
+                R.id.headHalo -> HeadAccessory.HALO
+                R.id.headHeadphones -> HeadAccessory.HEADPHONES
+                R.id.headBow -> HeadAccessory.BOW
+                else -> HeadAccessory.NONE
+            }
+            previewPetView.accessories = previewPetView.accessories.copy(head = sel)
+            previewPetView.triggerSquish(0.8f)
+            previewPetView.spawnParticles(ParticleType.STAR, 4)
+            prefs.edit().putString("head_acc", sel.name).apply()
+            sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_HEAD_ACC, sel.name))
+        }
+
+        chipGroupFace.setOnCheckedStateChangeListener { _, checkedIds ->
+            val sel = when (checkedIds.firstOrNull()) {
+                R.id.faceSunglasses -> FaceAccessory.SUNGLASSES
+                R.id.faceBlush -> FaceAccessory.BLUSH
+                else -> FaceAccessory.NONE
+            }
+            previewPetView.accessories = previewPetView.accessories.copy(face = sel)
+            previewPetView.triggerSquish(0.8f)
+            previewPetView.spawnParticles(ParticleType.STAR, 4)
+            prefs.edit().putString("face_acc", sel.name).apply()
+            sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_FACE_ACC, sel.name))
+        }
+
+        chipGroupNeck.setOnCheckedStateChangeListener { _, checkedIds ->
+            val sel = when (checkedIds.firstOrNull()) {
+                R.id.neckScarf -> NeckAccessory.SCARF
+                R.id.neckBell -> NeckAccessory.BELL
+                R.id.neckBowtie -> NeckAccessory.BOWTIE
+                else -> NeckAccessory.NONE
+            }
+            previewPetView.accessories = previewPetView.accessories.copy(neck = sel)
+            previewPetView.triggerSquish(0.8f)
+            previewPetView.spawnParticles(ParticleType.STAR, 4)
+            prefs.edit().putString("neck_acc", sel.name).apply()
+            sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_NECK_ACC, sel.name))
         }
 
         seekSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -166,6 +277,11 @@ class MainActivity : AppCompatActivity() {
             sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_EDGE_WALK, isChecked))
         }
 
+        switchWallJump.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("wall_jump_enabled", isChecked).apply()
+            sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_WALL_JUMP, isChecked))
+        }
+
         switchDefyGravity.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("defy_gravity_allowed", isChecked).apply()
             sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_DEFY_GRAVITY, isChecked))
@@ -179,6 +295,99 @@ class MainActivity : AppCompatActivity() {
         switchJustPet.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("just_pet", isChecked).apply()
             sendUpdateToService(Intent().putExtra(PetOverlayService.EXTRA_JUST_PET, isChecked))
+        }
+    }
+
+    private fun triggerPreviewHiss() {
+        previewPetView.setTailGrabOffset(0f, 0f, false)
+        previewPetView.petState = PetState.HISSING
+        previewPetView.triggerSquish(1.35f)
+        previewPetView.spawnParticles(ParticleType.ANGER, 4)
+        previewPetView.spawnParticles(ParticleType.HISS, 7)
+        txtPreviewHint.text = "💢 哈——！别拽我尾巴！"
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({
+            if (previewPetView.petState == PetState.HISSING) {
+                previewPetView.petState = PetState.IDLE
+                txtPreviewHint.text = "点身体 Q 弹 · 拽尾巴触发哈气！"
+            }
+        }, 2200L)
+    }
+
+    private fun setupPreviewTailGrab() {
+        var grabbingTail = false
+        var startX = 0f
+        var startY = 0f
+        var stretchDist = 0f
+
+        val breakRunnable = Runnable {
+            if (grabbingTail) {
+                grabbingTail = false
+                triggerPreviewHiss()
+            }
+        }
+
+        previewPetView.setOnTouchListener { v, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (previewPetView.isPointOnTail(event.rawX, event.rawY)) {
+                        grabbingTail = true
+                        startX = event.rawX
+                        startY = event.rawY
+                        stretchDist = 0f
+                        previewPetView.setTailGrabOffset(0f, 0f, true)
+                        previewPetView.triggerSquish(0.75f)
+                        txtPreviewHint.text = "😳 呜…松手！马上挣脱啦…"
+                        handler.postDelayed(breakRunnable, 1250L)
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                        true
+                    } else {
+                        false
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!grabbingTail) return@setOnTouchListener false
+                    val (dgx, dgy) = previewPetView.screenDeltaToLocalGrid(
+                        event.rawX - startX,
+                        event.rawY - startY
+                    )
+                    val rawDist = hypot(dgx.toDouble(), dgy.toDouble()).toFloat()
+                    val elastic = if (rawDist > 0f) minOf(5.2f, rawDist.toDouble().pow(0.85).toFloat() * 1.15f) else 0f
+                    val scale = if (rawDist > 0f) elastic / rawDist else 0f
+                    stretchDist = elastic
+                    previewPetView.setTailGrabOffset(dgx * scale, dgy * scale, true)
+                    if (elastic > 3.8f) {
+                        handler.removeCallbacks(breakRunnable)
+                        grabbingTail = false
+                        triggerPreviewHiss()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    handler.removeCallbacks(breakRunnable)
+                    if (grabbingTail) {
+                        grabbingTail = false
+                        previewPetView.setTailGrabOffset(0f, 0f, false)
+                        if (stretchDist > 2.2f) {
+                            triggerPreviewHiss()
+                        } else {
+                            previewPetView.triggerSquish(0.9f)
+                            txtPreviewHint.text = "点身体 Q 弹 · 拽尾巴触发哈气！"
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
+                else -> false
+            }
+        }
+
+        previewPetView.setOnClickListener {
+            previewPetView.triggerSquish()
+            previewPetView.spawnParticles(ParticleType.HEART, 4)
+            previewPetView.spawnParticles(ParticleType.NOTE, 2)
         }
     }
 
